@@ -47,13 +47,14 @@
             </intent-filter>
         </activity>
 
-        <!-- Full-screen Circle-to-Sticker translucent overlay -->
+        <!-- Full-screen Circle-to-Sticker translucent overlay (isolated task so closing returns to prior app) -->
         <activity
             android:name=".ui.capture.StickerCaptureActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:noHistory="false"
+            android:taskAffinity=""
             android:theme="@style/Theme.WAEasySticker.Overlay" />
 
         <!-- Trigger 1: Default Digital Assistant (long-press bottom bar / corner swipe) -->

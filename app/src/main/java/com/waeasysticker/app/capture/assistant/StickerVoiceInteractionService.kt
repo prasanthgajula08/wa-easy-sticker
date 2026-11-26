@@ -13,6 +13,7 @@ import android.service.voice.VoiceInteractionSessionService
 import android.speech.RecognitionService
 import com.waeasysticker.app.capture.CaptureSessionStore
 import com.waeasysticker.app.capture.CaptureSource
+import com.waeasysticker.app.capture.accessibility.StickerAccessibilityService
 import com.waeasysticker.app.processing.DetectedBox
 import com.waeasysticker.app.ui.capture.StickerCaptureActivity
 
@@ -56,6 +57,13 @@ class StickerVoiceInteractionSession(context: Context) : VoiceInteractionSession
         launchOverlayIfReady(force = true)
     }
 
+    override fun onPrepareShow(args: Bundle?, showFlags: Int) {
+        super.onPrepareShow(args, showFlags)
+        // Disable default VoiceInteractionSession window so we launch our translucent
+        // StickerCaptureActivity directly over any app via startAssistantActivity().
+        setUiEnabled(false)
+    }
+
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         capturedBitmap = null
@@ -81,11 +89,7 @@ class StickerVoiceInteractionSession(context: Context) : VoiceInteractionSession
         super.onHandleScreenshot(screenshot)
         if (screenshot != null) {
             // Copy to software ARGB_8888 so Canvas/ML Kit/pixel reads always succeed
-            capturedBitmap = if (screenshot.config == Bitmap.Config.HARDWARE) {
-                screenshot.copy(Bitmap.Config.ARGB_8888, false)
-            } else {
-                screenshot.copy(Bitmap.Config.ARGB_8888, false)
-            }
+            capturedBitmap = screenshot.copy(Bitmap.Config.ARGB_8888, false)
         }
         screenshotReceived = true
         launchOverlayIfReady(force = false)
@@ -107,19 +111,38 @@ class StickerVoiceInteractionSession(context: Context) : VoiceInteractionSession
                 source = CaptureSource.ASSISTANT
             )
             val intent = Intent(context, StickerCaptureActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION
+                )
             }
-            context.startActivity(intent)
+            launchViaAssistantApi(intent)
         } else {
-            // Screenshot blocked (e.g. FLAG_SECURE app) or unavailable — let overlay explain/fallback
-            val intent = Intent(context, StickerCaptureActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra(StickerCaptureActivity.EXTRA_CAPTURE_BLOCKED, true)
+            val accessibility = StickerAccessibilityService.instance
+            if (accessibility != null) {
+                accessibility.captureAndLaunchOverlay(delayMs = 50L)
+            } else {
+                // Screenshot blocked (e.g. FLAG_SECURE app) or Use Screenshot is disabled in Assistant settings
+                val intent = Intent(context, StickerCaptureActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    putExtra(StickerCaptureActivity.EXTRA_CAPTURE_BLOCKED, true)
+                }
+                launchViaAssistantApi(intent)
             }
-            context.startActivity(intent)
         }
-        hide()
-        finish()
+        // Delay finish slightly so Android completes the BAL-exempt assistant activity handoff
+        mainHandler.postDelayed({ runCatching { finish() } }, 350L)
+    }
+
+    private fun launchViaAssistantApi(intent: Intent) {
+        // startAssistantActivity() is Android's BAL-exempt API for launching UI from a
+        // VoiceInteractionSession over ANY foreground app (even when WA Easy Sticker is closed).
+        runCatching {
+            startAssistantActivity(intent)
+        }.onFailure {
+            runCatching { context.startActivity(intent) }
+        }
     }
 
     override fun onHide() {
