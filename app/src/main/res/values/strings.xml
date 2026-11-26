@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WA Easy Sticker</string>
+    <string name="assistant_service_label">WA Easy Sticker</string>
+    <string name="accessibility_service_label">WA Easy Sticker Capture</string>
+    <string name="accessibility_service_description">Lets WA Easy Sticker capture the current screen silently and detect on-screen images when triggered by the Quick Settings tile or bottom-edge handle. No data ever leaves your device.</string>
+    <string name="qs_tile_label">Make Sticker</string>
+</resources>
