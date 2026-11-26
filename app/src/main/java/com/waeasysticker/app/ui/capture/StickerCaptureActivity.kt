@@ -60,7 +60,8 @@ class StickerCaptureActivity : ComponentActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            Toast.makeText(this, "Sticker pack added to WhatsApp!", Toast.LENGTH_SHORT).show()
+            savedState = savedState?.copy(syncedToWhatsApp = true)
+            Toast.makeText(this, "Sticker synced to WhatsApp!", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -141,6 +142,9 @@ class StickerCaptureActivity : ComponentActivity() {
                         onSaveToWhatsApp = { bmp512, packId ->
                             saveStickerAndSyncWhatsApp(bmp512, packId)
                         },
+                        onSyncPackToWhatsApp = { pack ->
+                            triggerWhatsAppPackSync(pack)
+                        },
                         onOpenWhatsApp = {
                             if (!WhatsAppStickerHelper.launchWhatsApp(this)) {
                                 Toast.makeText(this, "WhatsApp not installed", Toast.LENGTH_SHORT).show()
@@ -218,7 +222,8 @@ class StickerCaptureActivity : ComponentActivity() {
 
             savedState = OverlaySavedState(
                 pack = updatedPack,
-                alreadyInWhatsApp = alreadyAdded
+                alreadyInWhatsApp = alreadyAdded,
+                syncedToWhatsApp = false
             )
 
             if (!WhatsAppStickerHelper.isWhatsAppInstalled(this@StickerCaptureActivity)) {
@@ -230,26 +235,23 @@ class StickerCaptureActivity : ComponentActivity() {
                 return@launch
             }
 
-            if (!alreadyAdded) {
-                // First time adding this pack: pop WhatsApp's native "Add Sticker Pack" sheet immediately
-                val targetPkg = WhatsAppStickerHelper.getPreferredWhatsAppPackage(this@StickerCaptureActivity)
-                val intent = WhatsAppStickerHelper.createAddPackIntent(updatedPack, targetPkg)
-                runCatching {
-                    addPackToWhatsAppLauncher.launch(intent)
-                }.onFailure {
-                    Toast.makeText(
-                        this@StickerCaptureActivity,
-                        "Saved! Open the app to sync pack to WhatsApp.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            } else {
-                Toast.makeText(
-                    this@StickerCaptureActivity,
-                    "Added to \"${updatedPack.name}\" in WhatsApp!",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
+            // Always send ENABLE_STICKER_PACK so WhatsApp immediately adds a new pack OR
+            // prompts its 1-tap "Update" dialog to refresh its sticker cache with the new sticker!
+            triggerWhatsAppPackSync(updatedPack)
+        }
+    }
+
+    private fun triggerWhatsAppPackSync(pack: com.waeasysticker.app.data.StickerPack) {
+        val targetPkg = WhatsAppStickerHelper.getPreferredWhatsAppPackage(this)
+        val intent = WhatsAppStickerHelper.createAddPackIntent(pack, targetPkg)
+        runCatching {
+            addPackToWhatsAppLauncher.launch(intent)
+        }.onFailure {
+            Toast.makeText(
+                this,
+                "Saved! Open WA Easy Sticker to sync pack to WhatsApp.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 

@@ -98,7 +98,8 @@ import kotlin.math.hypot
 
 data class OverlaySavedState(
     val pack: StickerPack,
-    val alreadyInWhatsApp: Boolean
+    val alreadyInWhatsApp: Boolean,
+    val syncedToWhatsApp: Boolean = false
 )
 
 @Composable
@@ -116,6 +117,7 @@ fun StickerCaptureOverlay(
     onCircleDragComplete: (points: List<Pair<Float, Float>>, box: DetectedBox) -> Unit,
     onClearSelection: () -> Unit,
     onSaveToWhatsApp: (finalBitmap512: Bitmap, packId: String) -> Unit,
+    onSyncPackToWhatsApp: (StickerPack) -> Unit,
     onOpenWhatsApp: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -452,6 +454,7 @@ fun StickerCaptureOverlay(
                         onSaveToWhatsApp(bmp, selectedPackId)
                     }
                 },
+                onSyncClick = { pack -> onSyncPackToWhatsApp(pack) },
                 onOpenWhatsApp = onOpenWhatsApp,
                 onDone = onDismiss
             )
@@ -474,6 +477,7 @@ private fun StickerPreviewSheet(
     savedState: OverlaySavedState?,
     onPickAgain: () -> Unit,
     onSaveClick: () -> Unit,
+    onSyncClick: (StickerPack) -> Unit,
     onOpenWhatsApp: () -> Unit,
     onDone: () -> Unit
 ) {
@@ -694,10 +698,10 @@ private fun StickerPreviewSheet(
                 }
             } else {
                 Text(
-                    text = if (savedState.alreadyInWhatsApp) {
-                        "Added to \"${savedState.pack.name}\". Open WhatsApp Stickers to use it!"
+                    text = if (savedState.syncedToWhatsApp) {
+                        "Synced to \"${savedState.pack.name}\" — ready to send in WhatsApp!"
                     } else {
-                        "Saved to \"${savedState.pack.name}\". Confirm in WhatsApp to enable the pack."
+                        "Saved to \"${savedState.pack.name}\". Tap Sync if WhatsApp didn't update yet."
                     },
                     color = Color(0xFFAEBAC1),
                     fontSize = 13.sp,
@@ -716,7 +720,13 @@ private fun StickerPreviewSheet(
                         Text("Make another", color = Color.White)
                     }
                     Button(
-                        onClick = if (savedState.alreadyInWhatsApp) onOpenWhatsApp else onDone,
+                        onClick = {
+                            if (savedState.syncedToWhatsApp) {
+                                onOpenWhatsApp()
+                            } else {
+                                onSyncClick(savedState.pack)
+                            }
+                        },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = WhatsAppGreen,
@@ -725,7 +735,7 @@ private fun StickerPreviewSheet(
                         modifier = Modifier.weight(0.58f)
                     ) {
                         Text(
-                            text = if (savedState.alreadyInWhatsApp) "Open WhatsApp" else "Done",
+                            text = if (savedState.syncedToWhatsApp) "Open WhatsApp" else "Sync to WhatsApp",
                             fontWeight = FontWeight.Bold
                         )
                     }
