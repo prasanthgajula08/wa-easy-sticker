@@ -7,7 +7,13 @@ set -euo pipefail
 TAG="${1:-}"
 NOTES="${2:-Release ${TAG}}"
 REPO="${WA_STICKER_REPO:-prasanthgajula08/wa-easy-sticker}"
-TOKEN_FILE="${WA_STICKER_TOKEN_FILE:-$HOME/.config/wa-easy-sticker/github_token}"
+if [[ -n "${WA_STICKER_TOKEN_FILE:-}" ]]; then
+  TOKEN_FILE="$WA_STICKER_TOKEN_FILE"
+elif [[ -f "$HOME/.config/wa-easy-sticker/github_token" ]]; then
+  TOKEN_FILE="$HOME/.config/wa-easy-sticker/github_token"
+else
+  TOKEN_FILE="$HOME/.config/credit-auto/github_token"
+fi
 APK_PATH="app/build/outputs/apk/release/app-release.apk"
 
 if [[ -z "$TAG" ]]; then
